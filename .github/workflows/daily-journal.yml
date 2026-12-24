@@ -1,1 +1,52 @@
 
+name: Daily Music Journal
+
+on:
+  schedule:
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+    inputs:
+      report_date:
+        description: 'Completed Singapore day (YYYY-MM-DD), blank = yesterday'
+        required: false
+        type: string
+      publish:
+        description: 'Actually post to Telegram (leave unchecked for preview)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-music-journal
+  cancel-in-progress: false
+
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate with offline tests
+        run: python3 -m unittest -v test_journal.py
+      - name: Create daily journal
+        env:
+          LISTENBRAINZ_USERNAME: ${{ secrets.LISTENBRAINZ_USERNAME }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TOP_N: ${{ vars.TOP_N }}
+          REPORT_DATE: ${{ inputs.report_date }}
+          PUBLISH: ${{ inputs.publish }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          args=()
+          if [[ -n "$REPORT_DATE" ]]; then
+            args+=(--date "$REPORT_DATE")
+          fi
+          if [[ "$EVENT_NAME" != "schedule" && "$PUBLISH" != "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 journal.py "${args[@]}"
