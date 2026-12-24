@@ -312,8 +312,8 @@ def main():
     args = parser.parse_args()
     today = datetime.now(SG).date()
     day = args.date or today - timedelta(days=1)
-    if day >= today:
-        parser.error("Choose a completed day, before today's Singapore date.")
+    if day > today:
+        parser.error("Choose today's date or an earlier date.")
     try:
         try:
             top_n = int(os.getenv("TOP_N") or "5")
